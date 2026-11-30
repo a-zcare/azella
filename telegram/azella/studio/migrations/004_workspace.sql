@@ -1,0 +1,14 @@
+ALTER TABLE studio_users ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE studio_users ADD COLUMN IF NOT EXISTS capabilities JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE studio_users ADD COLUMN IF NOT EXISTS telegram_id BIGINT UNIQUE;
+CREATE TABLE IF NOT EXISTS studio_link_codes(token TEXT PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES studio_users(id),expires_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE IF NOT EXISTS studio_sync_links(source TEXT NOT NULL,sqlite_id BIGINT NOT NULL,item_id BIGINT NOT NULL REFERENCES studio_items(id),sqlite_hash TEXT NOT NULL,revision INTEGER NOT NULL,PRIMARY KEY(source,sqlite_id),UNIQUE(source,item_id));
+CREATE TABLE IF NOT EXISTS studio_sync_conflicts(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,source TEXT NOT NULL,sqlite_id BIGINT NOT NULL,item_id BIGINT NOT NULL REFERENCES studio_items(id),sqlite_hash TEXT NOT NULL,revision INTEGER NOT NULL,details JSONB NOT NULL,resolution TEXT CHECK(resolution IN ('studio','telegram')),UNIQUE(source,sqlite_id));
+CREATE TABLE IF NOT EXISTS studio_collections(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id BIGINT NOT NULL REFERENCES studio_users(id),name TEXT NOT NULL,UNIQUE(user_id,name));
+CREATE TABLE IF NOT EXISTS studio_collection_items(collection_id BIGINT REFERENCES studio_collections(id) ON DELETE CASCADE,item_id BIGINT REFERENCES studio_items(id),PRIMARY KEY(collection_id,item_id));
+ALTER TABLE studio_posts ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE IF NOT EXISTS studio_post_versions(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,post_id BIGINT REFERENCES studio_posts(id),revision INTEGER NOT NULL,snapshot JSONB NOT NULL,user_id BIGINT REFERENCES studio_users(id),created_at TIMESTAMPTZ NOT NULL DEFAULT now(),UNIQUE(post_id,revision));
+CREATE TABLE IF NOT EXISTS studio_series(id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id BIGINT REFERENCES studio_users(id),name TEXT NOT NULL,template JSONB NOT NULL,interval_days INTEGER NOT NULL CHECK(interval_days BETWEEN 1 AND 365),next_at TIMESTAMPTZ NOT NULL,enabled BOOLEAN NOT NULL DEFAULT true);
+CREATE TABLE IF NOT EXISTS studio_series_occurrences(series_id BIGINT REFERENCES studio_series(id),due_at TIMESTAMPTZ NOT NULL,post_id BIGINT REFERENCES studio_posts(id),PRIMARY KEY(series_id,due_at));
+CREATE TABLE IF NOT EXISTS studio_operational_state(key TEXT PRIMARY KEY,value JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+INSERT INTO studio_migrations(version) VALUES(4) ON CONFLICT DO NOTHING;

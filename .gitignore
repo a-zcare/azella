@@ -1,0 +1,53 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+data/
+*.sqlite3
+*.db
+*.zip
+exports/
+backups/
+
+# Secrets and local configuration
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Runtime data
+*.sqlite
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python
+*.egg-info/
+
+# Private staged media and SQLite backup/sidecar files anywhere in the tree
+photos/
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+*.backup-*
+
+# Private Telegram client sessions
+*.session
+*.session-journal
+*.session-wal
+*.session-shm
+artifacts/
+
+
+# Reproducible packaging output
+build/
+dist/
+dist/
+.coverage

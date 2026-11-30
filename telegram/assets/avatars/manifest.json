@@ -1,0 +1,68 @@
+{
+  "timezone": "Europe/Riga",
+  "before_days": 3,
+  "after_days": 1,
+  "assets": {
+    "default": "assets/avatars/default.jpg",
+    "new_year": "assets/avatars/new_year.jpg",
+    "valentines": "assets/avatars/valentines.jpg",
+    "easter": "assets/avatars/easter.jpg",
+    "ligo": "assets/avatars/ligo.jpg",
+    "halloween": "assets/avatars/halloween.jpg",
+    "latvia_independence": "assets/avatars/latvia_independence.jpg",
+    "winter": "assets/avatars/winter.jpg",
+    "spring": "assets/avatars/spring.jpg",
+    "summer": "assets/avatars/summer.jpg",
+    "autumn": "assets/avatars/autumn.jpg"
+  },
+  "seasons": {
+    "winter": [
+      12,
+      1,
+      2
+    ],
+    "spring": [
+      3,
+      4,
+      5
+    ],
+    "summer": [
+      6,
+      7,
+      8
+    ],
+    "autumn": [
+      9,
+      10,
+      11
+    ]
+  },
+  "holidays": {
+    "valentines": {
+      "month": 2,
+      "day": 14
+    },
+    "easter": {
+      "calculation": "western_easter"
+    },
+    "ligo": {
+      "month": 6,
+      "start_day": 23,
+      "end_day": 24
+    },
+    "halloween": {
+      "month": 10,
+      "day": 31
+    },
+    "latvia_independence": {
+      "month": 11,
+      "day": 18
+    },
+    "new_year": {
+      "start": "12-24",
+      "end": "01-01",
+      "before_days": 3,
+      "after_days": 1
+    }
+  }
+}

@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS studio_quality_results(
+ item_id BIGINT PRIMARY KEY REFERENCES studio_items(id) ON DELETE CASCADE,
+ title TEXT NOT NULL, kind TEXT NOT NULL, revision INTEGER NOT NULL,
+ archived BOOLEAN NOT NULL, issues JSONB NOT NULL);
+INSERT INTO studio_migrations(version) VALUES(5) ON CONFLICT DO NOTHING;

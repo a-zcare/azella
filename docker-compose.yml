@@ -1,0 +1,26 @@
+services:
+  telegram:
+    build:
+      context: .
+      dockerfile: telegram/Dockerfile
+    env_file: .env
+    volumes:
+      - telegram-data:/app/data
+    init: true
+
+  discord:
+    build:
+      context: .
+      dockerfile: discord/Dockerfile
+    env_file: .env
+    init: true
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ollama]
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  telegram-data:
+  ollama-data:

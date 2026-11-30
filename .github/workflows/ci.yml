@@ -1,0 +1,57 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [core, telegram, discord]
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: azella_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d azella_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: |
+          python -m pip install 'pip>=26.2.2,<27'
+          python -m pip install ./core './telegram[dev,studio,documents,gemini]' './discord[dev]'
+          python -m pip check
+      - name: Existing functional tests
+        env:
+          STUDIO_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/azella_test
+          AZELLA_CATALOG_CHAT_ID: '-1000000000042'
+          STUDIO_SYNC_ENABLED: 'false'
+          STUDIO_SOURCES_ENABLED: 'false'
+          STUDIO_PUBLISHING_ENABLED: 'false'
+        run: python -m pytest -q "${{ matrix.component }}/tests"
+      - name: Build wheel and source distribution
+        run: python -m build --outdir /tmp/azella-dist "${{ matrix.component }}"
+      - name: Verify Telegram wheel resources
+        if: matrix.component == 'telegram'
+        working-directory: telegram
+        run: python scripts/check_release_package.py /tmp/azella-dist/azella_telegram-*.whl

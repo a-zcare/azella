@@ -1,0 +1,9 @@
+[
+  {"kind": "movie", "title": "Lanterns Under Glass", "description": "An apprentice glazier lights an empty observatory using reflections from paper lanterns."},
+  {"kind": "series", "title": "Last Stop for the Kite Post", "description": "Each episode follows a different parcel as it crosses a fictional town by kite."},
+  {"kind": "anime", "title": "The Comet Cartographers", "description": "Two apprentice mapmakers chart the wake of a comet from a floating lighthouse."},
+  {"kind": "book", "title": "A Ledger of Quiet Rivers", "description": "A fictional collection of letters from a ferryman who keeps an inventory of river sounds."},
+  {"kind": "recipe", "title": "Pear and Oat Warm Cup", "description": "A simple sample recipe for a warm oat and pear cup.", "ingredients": [{"name": "pear", "amount": 1, "unit": "piece"}, {"name": "rolled oats", "amount": 30, "unit": "g"}, {"name": "water", "amount": 150, "unit": "ml"}], "steps": "Simmer diced pear and oats in the water until soft."},
+  {"kind": "place", "title": "The Paper Bridge Reading Room", "description": "An imaginary public reading room with a view of a shallow canal."},
+  {"kind": "article", "title": "Sketching a Map from Sound", "description": "A short sample article about noting the direction and rhythm of nearby sounds.", "content": "Choose a quiet spot. Mark your seat at the center of a page. Add an arrow for each sound and use repeated marks to indicate its rhythm."}
+]
