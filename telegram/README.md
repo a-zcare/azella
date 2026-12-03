@@ -31,3 +31,11 @@ Use a fresh database for new installations. For an existing deployment, use the 
 ## Local checks
 
 Install `.[dev,studio,gemini,documents]` and run `python -m pytest -q` for the bundled offline tests. Build with `python -m build` and verify the wheel with `python scripts/check_release_package.py dist/*.whl`.
+
+### Studio recipe taxonomy preview
+
+With Studio configured, run `python -m azella.classify_recipes` against a
+restored staging database. It reports suggested categories and review counts
+without changing recipe tags, revisions or publishing state. Add `--details`
+only for a private report when you need internal recipe IDs. The preview does
+not print titles, ingredients or source content.
