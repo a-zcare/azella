@@ -186,3 +186,13 @@ def test_recipe_caption_keeps_public_attribution_without_internal_links(source):
     ]
     assert source not in result['caption']
     assert item['attributes']['source'] == source
+
+
+def test_deterministic_recipe_taxonomy_uses_dish_identity():
+    from azella.recipe_categories import classify
+
+    soup = {'ingredients': [{'name': 'Carrot'}, {'name': 'Chicken', 'optional': True}]}
+    assert classify(soup, 'Carrot soup')['categories'] == ['soup']
+    sauce = classify({'ingredients': [{'name': 'Garlic'}]}, 'Garlic sauce')
+    assert sauce['categories'] == ['sauce']
+    assert classify({}, 'Unknown preparation')['review']

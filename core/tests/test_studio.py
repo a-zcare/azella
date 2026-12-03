@@ -275,3 +275,25 @@ async def test_sync_keeps_studio_recipe_category_when_telegram_edits_recipe(repo
     with sqlite3.connect(database) as local:
         payload = json.loads(local.execute('SELECT payload FROM items WHERE id=?', (recipe_id,)).fetchone()[0])
         assert payload['tags'] == ['new-tag', 'soup']
+
+
+def test_recipe_taxonomy_preview_is_read_only(repo):
+    from azella.classify_recipes import preview
+
+    actor = repo.create_user('taxonomy-admin', 'synthetic taxonomy password')
+    item = repo.put({
+        'kind': 'recipe',
+        'title': 'Carrot soup',
+        'attributes': {'ingredients': [{'name': 'Carrot', 'amount': '100', 'unit': 'g'}],
+                       'steps': 'Simmer until soft.'},
+        'tags': ['weekday'],
+    }, actor)
+    before = repo.item(item)
+    first = preview(repo)
+    assert first['total'] == 1
+    assert first['categories'] == {'soup': 1}
+    assert first['records'] == [{
+        'id': item, 'categories': ['soup'], 'would_change': True, 'review': False,
+    }]
+    assert preview(repo) == first
+    assert repo.item(item) == before
