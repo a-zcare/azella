@@ -181,6 +181,15 @@ def sync_once(repo,database):
                     if value!=previous_projection.get(key):attributes[key]=value
                 for key,value in (('title',raw['title']),('description',raw['description'])):
                     if key in attributes:attributes[key]=value
+                if link and decision != 'telegram' and remote['kind'] == raw['kind'] == 'recipe':
+                    from azella.recipe_ui import CATEGORY_ALIASES
+
+                    category_aliases = set().union(*CATEGORY_ALIASES.values())
+                    studio_categories = {
+                        tag for tag in tags[remote['id']]
+                        if tag.lstrip('#').casefold() in category_aliases
+                    }
+                    raw['tags'] = sorted(set(raw['tags']) | studio_categories)
                 from azella.studio.content_tools import snapshot
                 db.execute('INSERT INTO studio_item_versions(item_id,revision,snapshot,user_id) VALUES(%s,%s,%s::jsonb,NULL)',(remote['id'],remote['revision'],json.dumps(snapshot(db,remote['id']),default=str)))
                 candidate=validate_item(dict(raw,attributes=attributes))
