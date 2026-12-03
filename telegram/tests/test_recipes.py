@@ -151,3 +151,38 @@ async def test_recipe_listing_preserves_filters_on_previous_page(monkeypatch):
     assert buttons[0] == [
         ('← Назад', 'list', {'mode': 'search', 'query': 'soup', 'offset': 0, 'lang': 'ru'})
     ]
+
+
+def test_recipe_sources_are_private_in_the_detail_card():
+    source = 'https://t.me/example_public_catalog/12'
+    data = recipe(source=source, source_url=source, url=source, notes='Keep this note.')
+    rendered = '\n'.join(render_recipe({'title': data['title'], 'payload': data}))
+    assert source not in rendered
+    assert 'Keep this note.' in rendered
+    assert data['source'] == source
+
+
+@pytest.mark.parametrize('source', [
+    'https://t.me/c/100001/13',
+    'https://telegram.me/JOINCHAT/fixture',
+    'https://telegram.dog/%2Bfixture',
+    'tg://join?invite=fixture',
+    'https://name:fixture@example.org/soup',
+])
+def test_recipe_caption_keeps_public_attribution_without_internal_links(source):
+    from azella.telegram_caption import build
+
+    public_url = 'https://example.org/soup'
+    item = {
+        'kind': 'recipe',
+        'title': 'Synthetic soup',
+        'attributes': recipe(source=source, source_url=public_url),
+        'sources': [{'url': source, 'attribution': 'Example contributor'}],
+    }
+    result = build(item, attributions=['Photo by Example contributor'])
+    assert result['valid']
+    assert result['mandatory_sources'] == [
+        'Example contributor', public_url, 'Photo by Example contributor',
+    ]
+    assert source not in result['caption']
+    assert item['attributes']['source'] == source
