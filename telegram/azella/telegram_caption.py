@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import unicodedata
+from urllib.parse import unquote, urlsplit
 from azella_core.hashtags import hashtag,parts
 
 LIMIT=1024  # Ordinary sendPhoto; never assume paid/expanded limits.
@@ -27,6 +28,26 @@ def text(value):
     from azella.catalog_publishing import public_text
     if isinstance(value,list):return '\n'.join(text(v) for v in value if v not in (None,''))
     return re.sub(r'[ \t]+',' ',public_text(value)).strip()
+
+
+def public_recipe_source(value):
+    """Allow HTTPS recipe sources that do not require a Telegram invitation."""
+    if not isinstance(value, str):
+        return ''
+    value = value.strip()
+    if any(char.isspace() or ord(char) < 32 for char in value) or '\\' in value:
+        return ''
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        return ''
+    if url.scheme != 'https' or not url.hostname or '@' in url.netloc:
+        return ''
+    if url.hostname.rstrip('.') in {'t.me', 'telegram.me', 'telegram.dog'}:
+        first_segment = unquote(url.path).lstrip('/').split('/', 1)[0].casefold()
+        if first_segment in {'c', 'joinchat'} or first_segment.startswith('+'):
+            return ''
+    return value
 
 
 def ingredients(attrs):
@@ -106,11 +127,12 @@ def build(item,tags=(),*,override=None,hashtags=None,policy=None,attributions=()
     elif kind=='article' and not item.get('description') and attrs.get('content'):lines.append(text(attrs['content']))
     descriptions=text(item.get('description') or attrs.get('description','')) if kind!='recipe' else text(attrs.get('tips') or attrs.get('notes',''))
     sources=[]
+    source_url = public_recipe_source if kind == 'recipe' else text
     for source in item.get('sources',[]):
-        if isinstance(source,dict) and source.get('url'):sources.append(text(source['url']))
+        if isinstance(source,dict) and source.get('url'):sources.append(source_url(source['url']))
         if isinstance(source,dict) and source.get('attribution'):sources.append(text(source['attribution']))
     for field in ('source','source_url','url'):
-        if attrs.get(field):sources.append(text(attrs[field]))
+        if attrs.get(field):sources.append(source_url(attrs[field]))
     sources+=list(attributions)
     sources=list(dict.fromkeys(s for s in sources if s))
     generated=tags_for(item,tags,policy)

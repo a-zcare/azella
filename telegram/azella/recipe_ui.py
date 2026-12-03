@@ -166,6 +166,7 @@ def render_recipe(row, lang='ru', servings=None):
     # Preserve all user-supplied sections while rendering readable labels,
     # never raw JSON keys or dictionary representations.
     internal={'file_id','local_image','image_url','photo','media','original_text','raw_text','payload',
+              'source','source_url','url','sources',
               'source_message_id','source_chat_id','source_topic_id','message_id','chat_id','topic_id',
               'external_id','recipe_id','item_id','id'}
     for key,value in p.items():
