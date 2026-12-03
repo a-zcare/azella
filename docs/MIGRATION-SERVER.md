@@ -9,7 +9,7 @@ Your existing bot runs from a private `Tg-Azella` checkout on a Google Compute E
 - Connect the way you usually do, for example `gcloud compute ssh VM_NAME --zone ZONE` or the console's SSH button.
 - Optional extra rollback point: take a snapshot of the VM boot disk in the console before you start. Snapshots are billed by Google Cloud storage pricing, so check the cost before you create one.
 - The new checkout uses the public HTTPS URL. After you accept the switch, the old checkout's deploy key is no longer needed. Remove it in the `Tg-Azella` repository settings and in `~/.ssh` on the VM. Do this only after the rollback window ends.
-- Stopping the old unit and starting the new one is the only downtime, usually under a minute.
+- Schedule downtime after rehearsing the backup, migration and restoration. Keep exactly one polling process for the production Telegram token.
 
 ## Prepare without interrupting polling
 
@@ -18,8 +18,13 @@ Your existing bot runs from a private `Tg-Azella` checkout on a Google Compute E
 
    ```sh
    umask 077
-   GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --branch v1.0.0 https://github.com/a-zcare/azella.git azella
+   read -r -p 'Azella commit approved for rehearsal: ' AZELLA_SHA
+   GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone https://github.com/a-zcare/azella.git azella
    cd azella
+   git cat-file -e "${AZELLA_SHA}^{commit}"
+   git merge-base --is-ancestor "$AZELLA_SHA" origin/main
+   git switch --detach "$AZELLA_SHA"
+   test "$(git rev-parse HEAD)" = "$AZELLA_SHA"
    python3.12 -m venv .venv
    .venv/bin/python -m pip install ./core './telegram[studio,documents,gemini]'
    .venv/bin/python -m pip check
@@ -27,6 +32,20 @@ Your existing bot runs from a private `Tg-Azella` checkout on a Google Compute E
 
 3. Copy the old `.env` locally using `install -m 600 OLD_ENV .env`. Retain the same bot token, owner, forum IDs and topic bindings. Check whether the old service also gets environment overrides from systemd or Compose. In the new copy, point `DATABASE_PATH`, media directories, sticker staging, job storage and backup directories at the new private data copies. For Studio, point `STUDIO_DATABASE_URL` at a restored PostgreSQL copy. Keep backup and restore destinations separate. Map group-specific catalog or avatar settings to `AZELLA_CATALOG_CHAT_ID` and `AZELLA_AVATAR_CHAT_ID` if needed. Enable publishing and sync after their bindings have been verified.
 4. Prepare a new systemd unit using the old service account and equivalent hardening. Set `WorkingDirectory` to the new checkout and `ExecStart` to its absolute `.venv/bin/python -m azella.main`. The bot reads `.env` from that working directory. Use `systemd-analyze verify NEW_UNIT_FILE`, install the unit and run `sudo systemctl daemon-reload`. Leave the new unit stopped. For Compose, prepare a separate project and mount the private data copies at the configured container paths.
+
+## Rehearse on restored copies
+
+Create consistent rehearsal backups while the old service remains active. Restore
+SQLite, PostgreSQL and media into paths and database names dedicated to the
+rehearsal. Run `PRAGMA integrity_check` on restored SQLite files. Check row counts,
+ownership and group permissions, recipe sources, media and pending jobs. Run the
+Studio migration on the PostgreSQL copy with publishing and source sync disabled.
+Use `python -m azella.classify_recipes` for a read-only taxonomy report.
+
+Use a mock transport or dedicated test bot. Keep the production token, scheduled
+jobs and publishing out of the rehearsal. Exercise restoration of the old
+configuration and the original data format before scheduling the cutover. Record
+the tested SHA, backup checksums and rollback result in the private operator log.
 
 ## Stop the old service and prepare the data copies
 
