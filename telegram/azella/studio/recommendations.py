@@ -1,5 +1,6 @@
 """Conservative Russian intent filters. Answers only contain stored facts."""
-import json
+import asyncio
+import os
 import re
 from azella.studio.domain import normalized
 
@@ -109,16 +110,20 @@ def recommend(repo, question, actor=None, excluded_ids=None, *, reviewed_only=Fa
 
 
 async def bot_answer(app, message, question):
-    from azella.modules import enabled
-    if not await asyncio.to_thread(enabled,'library',app.store.path,message.chat.id):return False
-    import asyncio
-    import os
-    if not os.getenv('STUDIO_DATABASE_URL') or not intent(question):
+    from azella.modules import enabled as module_enabled
+
+    if not await asyncio.to_thread(module_enabled, 'library', app.store.path, message.chat.id):
         return False
-    # Reuse existing group/category access checks, and leave all legacy actions untouched.
-    from azella.extension_ui import scope_categories, enabled
-    kind = intent(question)['kind']
-    allowed = scope_categories(app, message, message.chat.type == 'private' or await enabled(app, 'recipes'))
+
+    filters = intent(question)
+    if not os.getenv('STUDIO_DATABASE_URL') or not filters:
+        return False
+
+    from azella.extension_ui import enabled as feature_enabled, scope_categories
+
+    kind = filters['kind']
+    recipe_enabled = message.chat.type == 'private' or await feature_enabled(app, 'recipes')
+    allowed = scope_categories(app, message, recipe_enabled)
     compatible = {'anime': 'movie', 'article': 'book'}.get(kind, kind)
     if compatible not in allowed:
         return False
