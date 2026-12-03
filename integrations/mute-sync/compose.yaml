@@ -1,0 +1,23 @@
+services:
+  mute-sync:
+    profiles: [mute-sync]
+    build:
+      context: https://github.com/a-zcare/discord-mute-sync.git#ea159de108b6cdb8ab327d629558a4856d43797e
+    environment:
+      MUTE_ORIGIN: "${MUTE_SYNC_ORIGIN:?Set the Mute Sync HTTPS origin}"
+      DISCORD_CLIENT_ID: "${MUTE_SYNC_DISCORD_CLIENT_ID:?Set the Mute Sync Discord OAuth client ID}"
+      DISCORD_CLIENT_SECRET: "${MUTE_SYNC_DISCORD_CLIENT_SECRET:?Set the Mute Sync Discord OAuth client secret}"
+    init: true
+    ports:
+      - "127.0.0.1:${MUTE_SYNC_PORT:-8080}:8080"
+    volumes:
+      - mute-sync-data:/data
+    networks:
+      - mute-sync
+    restart: unless-stopped
+
+volumes:
+  mute-sync-data:
+
+networks:
+  mute-sync:

@@ -43,7 +43,7 @@ jobs:
           python -m pip check
       - name: Existing functional tests
         env:
-          STUDIO_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/azella_test
+          STUDIO_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/azella_test
           AZELLA_CATALOG_CHAT_ID: '-1000000000042'
           STUDIO_SYNC_ENABLED: 'false'
           STUDIO_SOURCES_ENABLED: 'false'
@@ -55,3 +55,32 @@ jobs:
         if: matrix.component == 'telegram'
         working-directory: telegram
         run: python scripts/check_release_package.py /tmp/azella-dist/azella_telegram-*.whl
+
+  mute-sync:
+    name: Optional Mute Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MUTE_SYNC_ORIGIN: https://mute-sync.example.invalid
+      MUTE_SYNC_DISCORD_CLIENT_ID: '123'
+      MUTE_SYNC_DISCORD_CLIENT_SECRET: fixture
+      MUTE_SYNC_PORT: '0'
+      COMPOSE_PROJECT_NAME: azella-mute-sync-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate overlay next to the bot services
+        run: |
+          docker compose -f docker-compose.yml -f integrations/mute-sync/compose.yaml \
+            config --no-env-resolution --quiet mute-sync
+      - name: Build and verify the isolated dashboard
+        run: |
+          compose=(docker compose -f integrations/mute-sync/compose.yaml)
+          "${compose[@]}" up --build --wait --wait-timeout 90 mute-sync
+          endpoint=$("${compose[@]}" port mute-sync 8080)
+          curl -fsS --max-time 10 "http://$endpoint/healthz"
+          curl -fsS --max-time 10 "http://$endpoint/" | grep '<title>Mute Sync'
+      - name: Remove the disposable CI installation
+        if: always()
+        run: docker compose -f integrations/mute-sync/compose.yaml down --volumes

@@ -56,6 +56,13 @@ For a sample library, before starting Telegram run `python -m azella.seed_catalo
 
 For Studio, see [Telegram setup](telegram/README.md). For a Core-backed Discord installation, see [Discord setup](discord/README.md). Keep Studio and Core on a private network or behind a trusted TLS endpoint.
 
+## Optional Mute Sync
+
+Use the [Mute Sync Compose overlay](integrations/mute-sync/) to run the Go
+service and dashboard alongside Azella. It uses separate OAuth credentials and
+storage. See the integration guide for the optional Vencord plugin's
+compatibility limits.
+
 ## Update
 
 Back up your private configuration and database or volume, fetch tags, then check out the desired release tag. Rebuild the Compose services or reinstall the three local packages in your virtual environment. Follow the release notes for any data migrations. Keep the previous code and database snapshot as a rollback pair.
