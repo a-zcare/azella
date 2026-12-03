@@ -232,3 +232,46 @@ async def test_pg_http_auth_csrf_roles(repo, monkeypatch):
         assert (await client.post('/api/ai',json={'question':'Посоветуй случайный фильм'},headers={'X-CSRF-Token':csrf})).status == 200
         assert (await client.post('/api/logout',json={},headers={'X-CSRF-Token':csrf})).status == 200
         assert (await client.get('/api/session')).status == 401
+
+
+@pytest.mark.asyncio
+async def test_sync_keeps_studio_recipe_category_when_telegram_edits_recipe(repo, tmp_path):
+    import sqlite3
+
+    from azella.storage import Storage
+    from azella.studio.sync import sync_once
+
+    database = tmp_path / 'catalog.sqlite'
+    store = Storage(database)
+    await store.connect()
+    try:
+        recipe_id = await store.add('recipe', {
+            'title': 'Synthetic carrot soup',
+            'ingredients': [{'name': 'Carrot', 'amount': '100', 'unit': 'g'}],
+            'steps': 'Simmer.',
+            'tags': ['original-tag'],
+        })
+    finally:
+        await store.close()
+
+    assert sync_once(repo, database)['conflicts'] == 0
+    studio_item = repo.query("SELECT id FROM studio_items WHERE kind='recipe'")[0]['id']
+    with repo.connection() as pg:
+        tag_id = pg.execute("INSERT INTO studio_tags(name) VALUES('soup') RETURNING id").fetchone()['id']
+        pg.execute('INSERT INTO studio_item_tags VALUES(%s,%s)', (studio_item, tag_id))
+
+    with sqlite3.connect(database) as local:
+        payload = json.loads(local.execute('SELECT payload FROM items WHERE id=?', (recipe_id,)).fetchone()[0])
+        payload.update(description='Updated from Telegram.', tags=['new-tag'])
+        local.execute('UPDATE items SET payload=? WHERE id=?', (json.dumps(payload), recipe_id))
+
+    result = sync_once(repo, database)
+    assert result['conflicts'] == 0
+    assert repo.item(studio_item)['description'] == 'Updated from Telegram.'
+    tags = repo.query(
+        'SELECT t.name FROM studio_item_tags it JOIN studio_tags t ON t.id=it.tag_id ORDER BY t.name'
+    )
+    assert [row['name'] for row in tags] == ['new-tag', 'soup']
+    with sqlite3.connect(database) as local:
+        payload = json.loads(local.execute('SELECT payload FROM items WHERE id=?', (recipe_id,)).fetchone()[0])
+        assert payload['tags'] == ['new-tag', 'soup']
