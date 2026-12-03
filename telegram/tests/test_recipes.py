@@ -113,3 +113,41 @@ def test_thousands_index_bounded_unicode_search():
     assert len(index.find('',limit=99999))==1000
     assert len(find_by_ingredients(rows,['морковь'],limit=99999))==100
     assert len(find_by_ingredients(rows,['морковь'],limit=150,max_limit=1000))==150
+
+
+async def test_uncategorized_recipes_keep_their_legacy_metadata(tmp_path):
+    from azella.recipe_ui import catalog
+
+    store = Storage(tmp_path / 'recipes.sqlite')
+    await store.connect()
+    try:
+        known = await store.add('recipe', dict(recipe(), title='Categorized', tags=['#Супы']))
+        unknown = await store.add('recipe', dict(recipe(), title='Uncategorized', tags=['seasonal']))
+        await store.add('recipe', dict(recipe(), title='Archived', tags=[], _studio_archived=True))
+
+        rows, total = catalog(store.path, 42, mode='other')
+        assert total == 1
+        assert [row['id'] for row in rows] == [unknown]
+        assert json.loads(rows[0]['payload'])['tags'] == ['seasonal']
+        assert [row['id'] for row in catalog(store.path, 42, mode='soup')[0]] == [known]
+    finally:
+        await store.close()
+
+
+async def test_recipe_listing_preserves_filters_on_previous_page(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from azella import recipe_ui
+
+    app = SimpleNamespace(store=SimpleNamespace(path='unused'))
+    message = object()
+    send = AsyncMock()
+    monkeypatch.setattr(recipe_ui, 'catalog', lambda *_args: ([], 32))
+    monkeypatch.setattr(recipe_ui, 'send', send)
+
+    await recipe_ui.listing(app, message, 42, {'mode': 'search', 'query': 'soup', 'offset': 8})
+
+    buttons = send.await_args.args[-1]
+    assert buttons[0] == [
+        ('← Назад', 'list', {'mode': 'search', 'query': 'soup', 'offset': 0, 'lang': 'ru'})
+    ]

@@ -17,11 +17,17 @@ from azella_core.search import SearchIndex
 DDL = '''CREATE TABLE IF NOT EXISTS recipe_ui_input (
  user_id INTEGER NOT NULL, chat_id INTEGER NOT NULL, mode TEXT NOT NULL,
  expires REAL NOT NULL, PRIMARY KEY(user_id,chat_id));'''
-CATEGORIES = ('breakfast','lunch','dinner','snack','salad','soup','meat','fish','seafood','dessert','drink','quick','all')
+CATEGORIES = ('breakfast','lunch','dinner','snack','salad','soup','meat','fish','seafood','dessert','drink','quick','all','other')
 LABELS = {
- 'ru': ('Завтрак','Обед','Ужин','Перекус','Салаты','Супы','Мясо','Рыба','Морепродукты','Десерты','Напитки','Быстро','Все'),
- 'lv': ('Brokastis','Pusdienas','Vakariņas','Uzkodas','Salāti','Zupas','Gaļa','Zivis','Jūras veltes','Deserti','Dzērieni','Ātri','Visas'),
- 'en': ('Breakfast','Lunch','Dinner','Snack','Salads','Soups','Meat','Fish','Seafood','Desserts','Drinks','Quick','All')}
+ 'ru': ('Завтрак','Обед','Ужин','Перекус','Салаты','Супы','Мясо','Рыба','Морепродукты','Десерты','Напитки','Быстро','Все','Без категории'),
+ 'lv': ('Brokastis','Pusdienas','Vakariņas','Uzkodas','Salāti','Zupas','Gaļa','Zivis','Jūras veltes','Deserti','Dzērieni','Ātri','Visas','Bez kategorijas'),
+ 'en': ('Breakfast','Lunch','Dinner','Snack','Salads','Soups','Meat','Fish','Seafood','Desserts','Drinks','Quick','All','Uncategorized')}
+CATEGORY_ALIASES = {
+    category: {category, *(labels[index].casefold() for labels in LABELS.values())}
+    for index, category in enumerate(CATEGORIES)
+    if category not in {'quick', 'all', 'other'}
+}
+
 COPY = {
  'ru': dict(title='🍳 Рецепты · каталог', search='🔎 Поиск рецепта', ingredients='🥕 По продуктам', favorites='❤️ Избранные рецепты', empty='В каталоге пока нет подходящих рецептов. Попробуй другой запрос или категорию.', prompt='Напиши название блюда.', ingredient_prompt='Напиши продукты через запятую. Покажу совпадения и недостающие продукты.', home='🏠 Главное меню', back='◀️ Рецепты', cancel='Отмена', save='❤️ Сохранить', remove='Удалить из избранного', shopping='🛒 Добавить ингредиенты в покупки', shopping_disabled='Список покупок пока выключен владельцем. Рецепт можно сохранить в избранное.', added='Добавлено в покупки ✓', saved='Сохранено ✓', stale='Кнопка устарела или принадлежит другому пользователю.', error='Не удалось открыть рецепт. Попробуй снова.', servings='Порции', steps='Приготовление', source='Источник', missing='Не хватает', more='Ещё →'),
  'en': dict(title='🍳 Recipes · local catalog', search='🔎 Find a recipe', ingredients='🥕 By ingredients', favorites='❤️ Favorite recipes', empty='No matching catalog recipes yet. Try another query or category.', prompt='Send a dish name.', ingredient_prompt='Send ingredients separated by commas. I will show matches and missing ingredients.', home='🏠 Main menu', back='◀️ Recipes', cancel='Cancel', save='❤️ Save', remove='Remove favorite', shopping='🛒 Add ingredients to shopping', shopping_disabled='Shopping lists are disabled by the owner. You can save the recipe to favorites.', added='Added to shopping ✓', saved='Saved ✓', stale='Expired button or another user.', error='Could not open the recipe. Try again.', servings='Servings', steps='Steps', source='Source', missing='Missing', more='More →'),
@@ -41,6 +47,17 @@ def input_state(path, user, chat, mode=None, consume=False):
         if consume:
             db.execute('DELETE FROM recipe_ui_input WHERE user_id=? AND chat_id=?',(user,chat))
         return row[0] if row else None
+
+
+def declared_categories(payload):
+    entries = []
+    for key in ('meal', 'recipe_category', 'category_tag', 'tags', 'categories'):
+        value = payload.get(key)
+        if isinstance(value, str):
+            entries.extend(value.replace(';', ',').split(','))
+        elif isinstance(value, list):
+            entries.extend(value)
+    return {entry.strip().lstrip('#').casefold() for entry in entries if isinstance(entry, str)}
 
 
 def catalog(path, user, mode='all', query='', offset=0):
@@ -80,22 +97,13 @@ def catalog(path, user, mode='all', query='', offset=0):
             if mode=='quick':
                 minutes=p.get('preparation_minutes',0)
                 if isinstance(minutes,bool) or not str(minutes).isdigit() or not 0<int(minutes)<=30:continue
-            if mode not in ('all','favorites','search','quick'):
-                # Category buttons must use explicit category metadata. Searching
-                # the whole serialized payload misclassified recipes because an
-                # ingredient, title or tip happened to contain the category word.
-                aliases={mode.casefold()}
-                if mode in CATEGORIES:
-                    aliases.update(LABELS[l][CATEGORIES.index(mode)].casefold() for l in LABELS)
-                declared=[]
-                for key in ('meal','recipe_category','category_tag'):
-                    value=p.get(key)
-                    if isinstance(value,str):declared.append(value.casefold().strip())
-                for key in ('tags','categories'):
-                    value=p.get(key)
-                    if isinstance(value,str):declared.extend(x.casefold().strip() for x in value.replace(';',',').split(','))
-                    elif isinstance(value,list):declared.extend(x.casefold().strip() for x in value if isinstance(x,str))
-                if not aliases.intersection(declared):continue
+            if mode == 'other':
+                declared = declared_categories(p)
+                if any(declared & aliases for aliases in CATEGORY_ALIASES.values()):
+                    continue
+            elif mode not in ('all', 'favorites', 'search', 'quick'):
+                if not declared_categories(p) & CATEGORY_ALIASES.get(mode, {mode.casefold()}):
+                    continue
             results.append(row)
         rows=results
     return rows[offset:offset+8],len(rows)
@@ -212,6 +220,8 @@ async def listing(app,m,user,p):
     lang='ru';p={**p,'lang':'ru'};c=COPY[lang];offset=p.get('offset',0)
     rows,total=await asyncio.to_thread(catalog,app.store.path,user,p.get('mode','all'),p.get('query',''),offset)
     buttons=[[(row['title'][:65],'card',{'id':row['id'],'lang':lang})] for row in rows]
+    if offset > 0:
+        buttons.append([('← Назад', 'list', dict(p, offset=max(0, offset - 8)))])
     if offset+8<total:buttons.append([(c['more'],'list',dict(p,offset=offset+8))])
     buttons.append([(c['back'],'back',{'lang':lang}),(c['home'],'home',{'lang':lang})])
     return await send(app,m,user,c['title'] if rows else c['empty'],buttons)
