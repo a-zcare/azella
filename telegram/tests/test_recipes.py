@@ -134,6 +134,33 @@ async def test_uncategorized_recipes_keep_their_legacy_metadata(tmp_path):
         await store.close()
 
 
+async def test_recipe_taxonomy_filters_use_saved_tags_and_known_time(tmp_path):
+    from azella.recipe_ui import catalog
+
+    store = Storage(tmp_path / 'recipes.sqlite')
+    await store.connect()
+    try:
+        sauce = await store.add('recipe', dict(recipe(), title='Homemade pesto', tags=['#Соус']))
+        side = await store.add('recipe', dict(recipe(), title='Mashed peas', tags=['Piedevas']))
+        bakery = await store.add('recipe', dict(recipe(), title='Flatbread', tags=['Bakery']))
+        quick = await store.add('recipe', dict(recipe(), title='Short prep', preparation_minutes=12))
+        unknown_time = await store.add(
+            'recipe', dict(recipe(), title='Unknown prep', preparation_minutes=12, preparation_minutes_known=False)
+        )
+
+        def ids(mode):
+            return {row['id'] for row in catalog(store.path, 42, mode)[0]}
+
+        assert ids('sauce') == {sauce}
+        assert ids('side') == {side}
+        assert ids('bakery') == {bakery}
+        assert not ids('other').intersection({sauce, side, bakery})
+        assert quick in ids('quick')
+        assert unknown_time not in ids('quick')
+    finally:
+        await store.close()
+
+
 async def test_recipe_listing_preserves_filters_on_previous_page(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock

@@ -11,17 +11,18 @@ from azella_core.catalog_storage import reading, transaction
 from azella.features import Features
 from azella.kitchen import Kitchen
 from azella.cleanup import classified
+from azella.recipe_categories import declared, reliable_quick
 from azella.recipes import find_by_ingredients
 from azella_core.search import SearchIndex
 
 DDL = '''CREATE TABLE IF NOT EXISTS recipe_ui_input (
  user_id INTEGER NOT NULL, chat_id INTEGER NOT NULL, mode TEXT NOT NULL,
  expires REAL NOT NULL, PRIMARY KEY(user_id,chat_id));'''
-CATEGORIES = ('breakfast','lunch','dinner','snack','salad','soup','meat','fish','seafood','dessert','drink','quick','all','other')
+CATEGORIES = ('breakfast','lunch','dinner','snack','salad','soup','meat','fish','seafood','dessert','drink','quick','all','sauce','side','bakery','other')
 LABELS = {
- 'ru': ('Завтрак','Обед','Ужин','Перекус','Салаты','Супы','Мясо','Рыба','Морепродукты','Десерты','Напитки','Быстро','Все','Без категории'),
- 'lv': ('Brokastis','Pusdienas','Vakariņas','Uzkodas','Salāti','Zupas','Gaļa','Zivis','Jūras veltes','Deserti','Dzērieni','Ātri','Visas','Bez kategorijas'),
- 'en': ('Breakfast','Lunch','Dinner','Snack','Salads','Soups','Meat','Fish','Seafood','Desserts','Drinks','Quick','All','Uncategorized')}
+ 'ru': ('Завтрак','Обед','Ужин','Перекус','Салаты','Супы','Мясо','Рыба','Морепродукты','Десерты','Напитки','Быстро','Все','Соусы','Гарниры','Выпечка','Без категории'),
+ 'lv': ('Brokastis','Pusdienas','Vakariņas','Uzkodas','Salāti','Zupas','Gaļa','Zivis','Jūras veltes','Deserti','Dzērieni','Ātri','Visas','Mērces','Piedevas','Konditoreja','Bez kategorijas'),
+ 'en': ('Breakfast','Lunch','Dinner','Snack','Salads','Soups','Meat','Fish','Seafood','Desserts','Drinks','Quick','All','Sauces','Side dishes','Bakery','Uncategorized')}
 CATEGORY_ALIASES = {
     category: {category, *(labels[index].casefold() for labels in LABELS.values())}
     for index, category in enumerate(CATEGORIES)
@@ -57,7 +58,8 @@ def declared_categories(payload):
             entries.extend(value.replace(';', ',').split(','))
         elif isinstance(value, list):
             entries.extend(value)
-    return {entry.strip().lstrip('#').casefold() for entry in entries if isinstance(entry, str)}
+    localized_tags = {entry.strip().lstrip('#').strip().casefold() for entry in entries if isinstance(entry, str)}
+    return localized_tags | declared(payload)
 
 
 def catalog(path, user, mode='all', query='', offset=0):
@@ -94,9 +96,8 @@ def catalog(path, user, mode='all', query='', offset=0):
             except (TypeError,ValueError):continue
             if not isinstance(p,dict):continue
             if mode=='favorites' and row['id'] not in favorites:continue
-            if mode=='quick':
-                minutes=p.get('preparation_minutes',0)
-                if isinstance(minutes,bool) or not str(minutes).isdigit() or not 0<int(minutes)<=30:continue
+            if mode == 'quick' and not reliable_quick(p):
+                continue
             if mode == 'other':
                 declared = declared_categories(p)
                 if any(declared & aliases for aliases in CATEGORY_ALIASES.values()):
