@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "azella-modules"
+version = "2.0.0a1"
+description = "Azella shared modules: AI Gateway, Memory, Knowledge, Documents, Voice, Notifications and Security"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["defusedxml>=0.7,<1", "httpx>=0.28,<1", "tzdata>=2024.1"]
+
+[project.optional-dependencies]
+security = ["cryptography>=44,<51"]
+documents = ["pypdf>=6,<8"]
+postgres = ["psycopg[binary]>=3.2,<4"]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "build>=1,<2", "cryptography>=44,<51", "pypdf>=6,<8"]
+
+[tool.setuptools.packages.find]
+include = ["azella_modules*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
