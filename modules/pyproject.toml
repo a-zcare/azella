@@ -12,10 +12,10 @@ license = "MIT"
 dependencies = ["defusedxml>=0.7,<1", "httpx>=0.28,<1", "tzdata>=2024.1"]
 
 [project.optional-dependencies]
-security = ["cryptography>=44,<51"]
+security = ["cryptography>=44,<52"]
 documents = ["pypdf>=6,<8"]
 postgres = ["psycopg[binary]>=3.2,<4"]
-dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "build>=1,<2", "cryptography>=44,<51", "pypdf>=6,<8"]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "build>=1,<2", "cryptography>=44,<52", "pypdf>=6,<8"]
 
 [tool.setuptools.packages.find]
 include = ["azella_modules*"]
