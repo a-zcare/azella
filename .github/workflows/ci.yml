@@ -9,13 +9,14 @@ permissions:
 
 jobs:
   test:
+    # "tests (core)", "tests (telegram)" and "tests (discord)" are required checks; keep the names.
     name: tests (${{ matrix.component }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        component: [core, telegram, discord]
+        component: [core, telegram, discord, modules, integrations, automation, installer]
     services:
       postgres:
         image: postgres:17-bookworm
@@ -39,11 +40,13 @@ jobs:
       - name: Install
         run: |
           python -m pip install 'pip>=26.2.2,<27'
-          python -m pip install ./core './telegram[dev,studio,documents,gemini]' './discord[dev]'
+          python -m pip install ./installer ./core './telegram[dev,studio,documents,gemini]' './discord[dev]' \
+            './modules[dev,security,documents,postgres]' ./integrations './automation[dev,integrations,documents]'
           python -m pip check
-      - name: Existing functional tests
+      - name: Functional tests
         env:
           STUDIO_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/azella_test
+          AZELLA_TEST_POSTGRES_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/azella_test
           AZELLA_CATALOG_CHAT_ID: '-1000000000042'
           STUDIO_SYNC_ENABLED: 'false'
           STUDIO_SOURCES_ENABLED: 'false'
@@ -55,6 +58,138 @@ jobs:
         if: matrix.component == 'telegram'
         working-directory: telegram
         run: python scripts/check_release_package.py /tmp/azella-dist/azella_telegram-*.whl
+
+  quality:
+    name: lint, types and supply chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Repository hygiene (secrets, databases, keys)
+        run: python scripts/check_repo_hygiene.py
+      - name: Install
+        run: |
+          python -m pip install 'pip>=26.2.2,<27'
+          python -m pip install ./installer ./core './telegram[studio,documents,gemini]' ./discord \
+            './modules[security,documents,postgres]' ./integrations './automation[integrations,documents]'
+          python -m pip install 'ruff>=0.15,<1' 'mypy>=1.18,<3' 'pip-audit>=2.9,<3' 'pip-licenses>=5,<6'
+      - name: Lint (2.x packages and bot bridges)
+        run: >-
+          ruff check modules integrations automation installer scripts
+          core/azella_core/automation_client.py telegram/azella/automation_bridge.py discord/azella_discord/automation.py
+      - name: Lint (1.x packages, errors only)
+        run: ruff check --select F821,F822,F823,E9 core telegram/azella discord/azella_discord
+      - name: Type check
+        run: mypy modules/azella_modules integrations/azella_integrations automation/azella_automation installer/azella_cli core/azella_core/automation_client.py
+      - name: Known vulnerabilities in dependencies
+        run: pip-audit --progress-spinner off --skip-editable
+      - name: Dependency licenses
+        run: >-
+          pip-licenses --format=markdown --order=license
+          --fail-on="GNU General Public License v3 (GPLv3);GPL-3.0-only;GPL-3.0-or-later;GNU General Public License v2 (GPLv2);GPL-2.0-only;AGPL-3.0-only;AGPL-3.0-or-later;GNU Affero General Public License v3;GNU Affero General Public License v3 or later (AGPLv3+)"
+
+  installer:
+    name: installer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Preflight and dry run for every profile
+        run: |
+          for p in minimal telegram discord bots automation studio home-server full custom; do
+            AZELLA_HOME="$RUNNER_TEMP/dry-$p" ./install.sh --profile "$p" --yes --dry-run --offline --force --no-systemd
+            test ! -e "$RUNNER_TEMP/dry-$p/state.json"
+          done
+          AZELLA_HOME="$RUNNER_TEMP/dry-role" ./install.sh --profile distributed --role private --yes --dry-run --offline --force
+      - name: CLI tests including real installs of minimal, discord and automation
+        env:
+          AZELLA_TEST_REAL_INSTALL: '1'
+        run: |
+          python -m pip install 'pytest>=8,<10'
+          PYTHONPATH=installer python -m pytest -q installer/tests
+      - name: Install, start, check, back up and stop the automation profile
+        run: |
+          export AZELLA_HOME="$RUNNER_TEMP/smoke" AZELLA_BIN_DIR="$RUNNER_TEMP/bin"
+          ./install.sh --profile automation --yes --offline --no-systemd
+          echo "AZELLA_AUTOMATION_PORT=18765" >> "$AZELLA_HOME/.env"
+          az="$AZELLA_BIN_DIR/azella"
+          "$az" start
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18765/healthz && break; sleep 1; done
+          "$az" status
+          "$az" doctor || true
+          "$az" config validate
+          "$az" backup
+          "$az" restore --verify-only "$(ls "$AZELLA_HOME"/backups/azella-backup-*.tar.gz | head -1)"
+          "$az" stop
+          "$az" status | grep stopped
+
+  installer-windows:
+    name: installer (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Preflight and dry run
+        shell: pwsh
+        run: |
+          .\install.ps1 -Profile Automation -DryRun -Yes -AzellaHome "$env:RUNNER_TEMP\az"
+          .\install.ps1 -Profile Bots -CheckOnly -Yes -AzellaHome "$env:RUNNER_TEMP\az2"
+
+  docker:
+    name: docker compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate every profile
+        run: |
+          : > "$RUNNER_TEMP/empty.env"
+          export AZELLA_ENV_FILE="$RUNNER_TEMP/empty.env"
+          for p in telegram discord bots automation home-server studio full ollama n8n; do
+            echo "== $p: $(docker compose --profile "$p" config --services | tr '\n' ' ')"
+          done
+          test "$(docker compose config --services | wc -l)" = 0
+          docker compose --profile full config --quiet
+      - name: Build images
+        run: |
+          : > "$RUNNER_TEMP/empty.env"
+          AZELLA_ENV_FILE="$RUNNER_TEMP/empty.env" AZELLA_VERSION=ci docker compose --profile bots --profile automation build
+      - name: Automation container becomes healthy and answers
+        run: |
+          printf 'AZELLA_MASTER_KEY=%s\n' "$(python3 -c 'import base64,os;print(base64.b64encode(os.urandom(32)).decode())')" > "$RUNNER_TEMP/ci.env"
+          export AZELLA_ENV_FILE="$RUNNER_TEMP/ci.env" AZELLA_VERSION=ci AZELLA_DOCUMENTS_DIR="$RUNNER_TEMP/docs"
+          mkdir -p "$AZELLA_DOCUMENTS_DIR"
+          docker compose --profile automation up -d --no-build --wait --wait-timeout 90 automation
+          token=$(docker compose exec -T automation azella-automation token issue --owner --label ci | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
+          curl -fsS -H "Authorization: Bearer $token" http://127.0.0.1:8765/api/v1/status | python3 -m json.tool | head -20
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/v1/status)" = 401
+          docker compose --profile automation restart automation
+          docker compose --profile automation up -d --no-build --wait --wait-timeout 90 automation
+          curl -fsS -H "Authorization: Bearer $token" http://127.0.0.1:8765/api/v1/status > /dev/null
+      - name: Clean up
+        if: always()
+        run: AZELLA_ENV_FILE=/dev/null docker compose --profile full down --volumes
 
   mute-sync:
     name: Optional Mute Sync
@@ -72,7 +207,8 @@ jobs:
           persist-credentials: false
       - name: Validate overlay next to the bot services
         run: |
-          docker compose -f docker-compose.yml -f integrations/mute-sync/compose.yaml \
+          : > "$RUNNER_TEMP/empty.env"
+          AZELLA_ENV_FILE="$RUNNER_TEMP/empty.env" docker compose -f docker-compose.yml -f integrations/mute-sync/compose.yaml \
             config --no-env-resolution --quiet mute-sync
       - name: Build and verify the isolated dashboard
         run: |

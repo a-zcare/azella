@@ -1,0 +1,20 @@
+# Lint settings for the 2.x packages. The 1.x packages (core, telegram, discord)
+# keep their existing compact style and are linted only for errors in CI.
+target-version = "py312"
+line-length = 140
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "S"]
+ignore = [
+  "E501",   # long lines are allowed (line-length is advisory)
+  "S101",   # assert is used in tests
+  "S603", "S607",  # subprocess calls use argument lists, never a shell
+  "S110",   # deliberate best-effort cleanup blocks are commented
+  "S104",   # binding 0.0.0.0 only inside the container
+  "S608",   # SQL uses placeholders; dynamic parts are fixed column names
+  "UP007", "B008", "S311",
+  "E702", "E731",  # compact clause builders and small local lambdas are intentional
+]
+
+[lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106", "S108", "B017", "E731", "E702"]

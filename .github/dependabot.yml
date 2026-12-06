@@ -1,11 +1,11 @@
 version: 2
 updates:
   - package-ecosystem: pip
-    directories: [/core, /telegram, /discord]
+    directories: [/core, /telegram, /discord, /modules, /integrations, /automation, /installer]
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directories: [/telegram, /discord]
+    directories: [/telegram, /discord, /automation]
     schedule:
       interval: weekly
   - package-ecosystem: github-actions

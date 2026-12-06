@@ -1,0 +1,33 @@
+name: Release images
+# Publishes container images to GHCR only when a version tag (v2.0.0-alpha.1, v2.0.0 ...) is pushed.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          : > "$RUNNER_TEMP/empty.env"
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          AZELLA_ENV_FILE="$RUNNER_TEMP/empty.env" AZELLA_VERSION="$version" docker compose --profile bots --profile automation build
+      - name: Push to ghcr.io
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for image in azella-telegram azella-discord azella-automation; do
+            docker push "ghcr.io/a-zcare/$image:$VERSION"
+          done
+          docker logout ghcr.io
