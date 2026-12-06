@@ -1,0 +1,10 @@
+[Unit]
+Description=Azella backup
+
+[Service]
+Type=oneshot
+Environment=AZELLA_HOME=%h/.azella
+EnvironmentFile=-%h/.azella/.env
+ExecStart=%h/.azella/venv/bin/azella backup --keep 14
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,58 @@
+# Azella configuration. Secrets do not belong here: put API keys and tokens in
+# the .env file next to this folder and reference them by variable name.
+#
+# AI providers: without an [ai.providers] table Azella discovers providers from
+# the environment (OPENAI_API_KEY + OPENAI_MODEL, GEMINI_API_KEY + GEMINI_MODEL,
+# ANTHROPIC_API_KEY + ANTHROPIC_MODEL, OLLAMA_MODEL, ...). Example:
+#
+# [ai.providers.gemini]
+# kind = "gemini"
+# api_key_env = "GEMINI_API_KEY"
+# models = ["gemini-2.5-flash"]
+# max_data_class = "personal"     # public | personal | sensitive | secret
+#
+# [ai.routes]
+# default = ["gemini:gemini-2.5-flash", "ollama:qwen3:4b"]
+# embed = ["ollama:nomic-embed-text"]
+[instance]
+id = "default"
+timezone = "Europe/Riga"
+
+
+[modules]
+enabled = ["cli", "core", "ai_gateway", "memory", "scheduler", "security", "notifications", "automation", "knowledge", "integrations", "telegram", "voice"]
+
+
+[automation]
+max_parallel_tasks = 1
+
+
+[memory]
+save_conversations = true
+embeddings = "local"
+
+
+[knowledge]
+ocr = false
+roots = []
+
+
+[policy]
+filesystem_roots = []
+shell_allowlist = []
+approval_ttl = 900
+max_steps = 8
+
+
+[ai.routes]
+
+
+[ai.limits]
+daily_cost = 1.0
+monthly_cost = 10.0
+max_concurrency = 2
+retries = 2
+
+
+[backup]
+keep = 7

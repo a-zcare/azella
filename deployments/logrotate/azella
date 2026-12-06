@@ -1,0 +1,10 @@
+# sudo cp deployments/logrotate/azella /etc/logrotate.d/azella  (edit the path first)
+/home/azella/.azella/logs/*.log {
+    weekly
+    rotate 4
+    size 10M
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
