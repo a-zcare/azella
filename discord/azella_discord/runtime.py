@@ -23,10 +23,16 @@ class Azella(discord.Client):
         super().__init__(intents=intents,allowed_mentions=discord.AllowedMentions.none(),max_messages=None,member_cache_flags=discord.MemberCacheFlags.none())
         self.core=core;self.sync_commands=sync;self.tree=app_commands.CommandTree(self);self.heartbeat_task=None;self.delivery_task=None;self.active=0;self._azella_closing=False;self.stop_event=asyncio.Event();self.guild_config_cache={}
         self.add_commands()
+        from .automation import install as install_automation
+        self.automation=install_automation(self)  # optional; only adds names not used above
+        self.automation_task=None
         self.pending_guilds={}
     async def setup_hook(self):
         # Registration is explicit: a restart must not continuously recreate commands.
         if self.sync_commands:await self.tree.sync()
+        if self.automation is not None:
+            from .automation import relay_worker
+            self.automation_task=asyncio.create_task(relay_worker(self,self.automation),name='automation-relay')
         if self.standalone_owner is not None:
             return
         self.heartbeat_task=asyncio.create_task(self.heartbeat(),name='core-heartbeat')
@@ -110,6 +116,9 @@ class Azella(discord.Client):
                 self.delivery_task.cancel();await asyncio.gather(self.delivery_task,return_exceptions=True)
         if self.heartbeat_task:
             self.heartbeat_task.cancel();await asyncio.gather(self.heartbeat_task,return_exceptions=True)
+        if self.automation_task:
+            self.automation_task.cancel();await asyncio.gather(self.automation_task,return_exceptions=True)
+        if self.automation is not None:await self.automation.close()
         if self.standalone_owner is None:
             try:
                 async with asyncio.timeout(5):await self.core.request('/core/v1/runtime/heartbeat',{'connected':False})

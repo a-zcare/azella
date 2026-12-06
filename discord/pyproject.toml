@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "azella-discord"
-version = "1.0.0"
+version = "2.0.0a1"
 description = "Discord bot with Core and standalone AI modes"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = ["azella-core==1.0.0", "python-dotenv>=1,<2", "discord.py>=2.6,<3", "httpx>=0.28,<1"]
+dependencies = ["azella-core==2.0.0a1", "python-dotenv>=1,<2", "discord.py>=2.6,<3", "httpx>=0.28,<1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "build>=1,<2"]
