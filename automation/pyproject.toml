@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "azella-automation"
+version = "2.0.0a1"
+description = "Azella Automation: personal AI assistant, tools, approvals, tasks, scheduler, API and console"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["azella-cli==2.0.0a1", "azella-modules[security]==2.0.0a1", "aiohttp>=3.12,<4", "httpx>=0.28,<1", "tzdata>=2024.1"]
+
+[project.optional-dependencies]
+integrations = ["azella-integrations==2.0.0a1"]
+documents = ["azella-modules[documents]==2.0.0a1"]
+postgres = ["azella-modules[postgres]==2.0.0a1"]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "pytest-aiohttp>=1.0,<2", "build>=1,<2"]
+
+[project.scripts]
+azella-automation = "azella_automation.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["azella_automation*"]
+
+[tool.setuptools.package-data]
+azella_automation = ["console/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
