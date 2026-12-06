@@ -39,7 +39,7 @@ class FakeMail:
 
 @pytest.fixture
 def make_runtime(tmp_path, monkeypatch):
-    monkeypatch.setenv('AZELLA_MASTER_KEY', 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=')
+    monkeypatch.setenv('AZELLA_MASTER_KEY', 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=')  # synthetic test key, gitleaks:allow
     monkeypatch.setenv('AZELLA_OWNER_PRINCIPALS', 'owner,user:telegram:1')
     for var in ('BOT_TOKEN', 'OWNER_ID', 'OWNER_NOTIFICATION_CHAT_ID'):
         monkeypatch.delenv(var, raising=False)

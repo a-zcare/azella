@@ -1,0 +1,3 @@
+# Synthetic test fixtures (not real secrets) in commits made before inline gitleaks:allow markers.
+655f2e94687cebcb79d0e55c68c83722ea5d9af1:automation/tests/conftest.py:generic-api-key:42
+884c8865f9d5fbd85db507689f73d01cc9b865d6:modules/tests/test_memory_security.py:generic-api-key:54

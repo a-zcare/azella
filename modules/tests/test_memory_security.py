@@ -51,7 +51,7 @@ async def test_secrets_are_never_stored(store):
     me = Scope('u')
     for text in ['my password: hunter2hunter2',
                  'key sk-proj-abcdefghijklmnopqrstuvwxyz123456',  # synthetic, pragma: allowlist secret
-                 'token 123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw1',  # Telegram docs example, pragma: allowlist secret
+                 'token 123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw1',  # Telegram docs example, pragma: allowlist secret, gitleaks:allow
                  'card 4111 1111 1111 1111']:
         with pytest.raises(SecretRejected):
             await store.remember(me, text)
