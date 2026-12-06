@@ -1,70 +1,112 @@
 # Azella
 
-Azella is a Telegram and Discord assistant for personal catalogs and optional AI. Telegram supports saving and finding films, series, anime, books, recipes, places and articles. Discord offers `/help`, `/menu` and owner-only `/ask` in standalone mode. With Studio and the Core API configured, Discord can also use linked accounts, catalog cards, conversations and queued delivery.
+Modular, self-hosted AI assistant and automation platform with Telegram, Discord, multi-provider AI, personal memory, knowledge management, integrations and scheduled workflows.
 
-- [Core](core/) contains shared providers, catalog storage and command metadata, plus the optional versioned API.
-- [Telegram](telegram/) uses SQLite and optionally Studio on PostgreSQL.
-- [Discord](discord/) can use Ollama or OpenAI independently. Core mode connects to your Studio instance over authenticated HTTP.
+Version **2.0.0-alpha.1** (pre-release). The 1.x catalog bots keep working unchanged; the assistant platform added in 2.0 is new and still alpha. See [what is implemented, experimental and planned](#status).
 
-The seven [sample records](CATALOG-RIGHTS.md) are fictional. Telegram and Discord ship as separate Python packages alongside the core package.
+## What it does
 
-## Quick start with Docker Compose
+- **Telegram and Discord bots** — personal catalogs of films, series, anime, books, recipes, places and articles; search, random picks, favorites, Studio on PostgreSQL, Discord standalone `/ask` and Core mode. Unchanged from 1.x.
+- **Automation** — a personal assistant service you run yourself:
+  - an AI agent that uses tools (memory, documents, calendar, mail drafts, reminders, files, web checks, GitHub, n8n) and **asks for approval** before anything that sends, deletes or changes data;
+  - background tasks with status, history, cancellation and recovery after a restart or power loss;
+  - a scheduler (one-time, interval, cron with time zones) and workflows such as a daily briefing and weekly report;
+  - an HTTP API, a web console and an MCP server.
+- **AI Gateway** — one interface to OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Groq, Mistral, Azure OpenAI, Ollama, LM Studio, llama.cpp and any OpenAI-compatible server, with routing, fallback, concurrency limits, retries, cost accounting, daily/monthly budgets and per-provider data policy (which data may leave your machine).
+- **Memory** — long-term personal memory (SQLite FTS5 or PostgreSQL) that you can view, edit, export, delete or switch off; secrets are refused.
+- **Knowledge** — indexes your PDF, DOCX, TXT, Markdown, CSV, XLSX, HTML, e-mail and image files into workspaces (personal, legal, business, finance, projects, public) and answers with citations and page numbers. Sensitive workspaces stay on local models.
+- **Installer** — `./install.sh` / `install.ps1` with profiles, preflight checks, systemd or Docker services, backups and safe updates.
 
-1. Install Docker with the Compose plugin and clone the repository.
+## Quick start
 
-   ```sh
-   git clone https://github.com/a-zcare/azella.git
-   cd azella
-   cp .env.example .env
-   chmod 600 .env
-   ```
+### Telegram bot only (Docker)
 
-2. Uncomment and fill `BOT_TOKEN` from Telegram's BotFather and `OWNER_ID` for your Telegram account. For Discord, use the Developer Portal to create an application and bot, authorize it in your server with the `bot` and `applications.commands` scopes, and set `DISCORD_BOT_TOKEN` and `AZELLA_STANDALONE_OWNER_ID`. Configure the Discord provider and model and set `DISCORD_SYNC_COMMANDS=true` for initial slash command registration.
-3. Start whichever bots you configured.
-
-   ```sh
-   docker compose up --build -d telegram
-   docker compose logs --tail=30 telegram
-   ```
-
-   For both bots, use `docker compose up --build -d telegram discord`. Talk to the Telegram bot with `/start` and use `/help` in Discord. Configure the standalone Discord AI provider before starting Discord.
-
-For Ollama in Compose, set `OLLAMA_BASE_URL=http://ollama:11434`, `AI_PROVIDER=ollama` for Telegram and `AZELLA_AI_PROVIDER=ollama` for Discord. Set `OLLAMA_MODEL` and/or `AZELLA_AI_MODEL` to your chosen model tag.
-
-```sh
-docker compose --profile ollama up -d ollama
-docker compose exec ollama ollama pull YOUR_MODEL_TAG
-docker compose up -d telegram discord
+```bash
+git clone https://github.com/a-zcare/azella.git && cd azella
+cp .env.example .env && chmod 600 .env      # set BOT_TOKEN and OWNER_ID
+docker compose up -d --build telegram
+docker compose logs --tail=30 telegram
 ```
 
-Ollama downloads model files on first setup. Verify the license for the model you select. For standalone OpenAI, set `AZELLA_AI_PROVIDER=openai` in Discord or `AI_PROVIDER=legacy` in Telegram and supply your own `OPENAI_API_KEY`. Telegram also supports Gemini with `AI_PROVIDER=gemini`, `GEMINI_API_KEY` and `GEMINI_MODEL`. External providers receive the data sent for the selected feature and may bill your account. Enable Telegram AI in the owner's settings after configuring it.
+Discord: set `DISCORD_BOT_TOKEN` and `AZELLA_STANDALONE_OWNER_ID` (see [discord/README.md](discord/README.md)), then `docker compose up -d --build discord`. Both: `docker compose --profile bots up -d --build`.
 
-## Run locally
+### Personal assistant (native install)
 
-Use Python 3.12 or newer on Linux or macOS. Run these commands from the checkout with `.env` configured.
-
-```sh
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install ./core './telegram[studio,documents,gemini]' ./discord
-python -m azella.main
-# In a separate shell with the environment activated:
-azella-discord
+```bash
+git clone https://github.com/a-zcare/azella.git && cd azella
+./install.sh --profile automation          # or: ./install.sh  (interactive)
+nano ~/.azella/.env                        # add at least one AI provider key or OLLAMA_MODEL
+azella config validate && azella start
+azella status
 ```
 
-For a sample library, before starting Telegram run `python -m azella.seed_catalog data/azella.sqlite3`. This creates a new file. Browse an offline demo with `python -m azella.demo --language en`.
+Open the console at <http://127.0.0.1:8765> and sign in with the owner token the installer saved in `~/.azella/config/owner-token.txt` (read it once, then delete the file).
 
-For Studio, see [Telegram setup](telegram/README.md). For a Core-backed Discord installation, see [Discord setup](discord/README.md). Keep Studio and Core on a private network or behind a trusted TLS endpoint.
+Windows: `.\install.ps1 -Profile Automation` (native Python) or use WSL2 with `./install.sh` for an always-on server.
 
-## Optional Mute Sync
+### Profiles
 
-Use the [Mute Sync Compose overlay](integrations/mute-sync/) to run the Go
-service and dashboard alongside Azella. It uses separate OAuth credentials and
-storage. See the integration guide for the optional Vencord plugin's
-compatibility limits.
+| Profile | Modules | Minimum RAM* |
+| --- | --- | --- |
+| `minimal` | shared core and the `azella` command | 512 MB |
+| `telegram` / `discord` / `bots` | one or both bots | 1–1.5 GB |
+| `automation` | assistant: AI gateway, memory, knowledge, scheduler, connectors, security | 1.5 GB |
+| `studio` | automation + Telegram + catalog Studio + PostgreSQL | 3 GB |
+| `home-server` | Telegram + automation on SQLite with cloud models, one task at a time | 2 GB |
+| `distributed` | one node: `--role public` (bots), `private` (assistant) or `worker` (local models) | 1.5 GB |
+| `full` | bots, automation, voice, Studio, PostgreSQL (Ollama, OCR, n8n stay opt-in) | 4 GB |
+| `custom` | choose modules: `./install.sh --profile custom --modules telegram,automation,knowledge` | — |
 
-## Update
+\*Planning figures used by the preflight check, not benchmark results. Measured on one development machine: the Automation container idles at about 36 MiB of RAM. Nothing has been measured on the 2012–2013 MacBook targeted by the home-server guide yet.
 
-Back up your private configuration and database or volume, fetch tags, then check out the desired release tag. Rebuild the Compose services or reinstall the three local packages in your virtual environment. Follow the release notes for any data migrations. Keep the previous code and database snapshot as a rollback pair.
+Docker profiles mirror these names: `docker compose --profile automation up -d`, `--profile home-server`, `--profile full`; add `--profile ollama` or `--profile n8n` for the heavy optional services.
 
-See [server migration](docs/MIGRATION-SERVER.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
+## Bot commands
+
+Existing commands are unchanged. When `AZELLA_AUTOMATION_URL` and `AZELLA_AUTOMATION_TOKEN` are set, the bots also offer (private chats / DMs only):
+
+| Telegram | Discord | Purpose |
+| --- | --- | --- |
+| `/assistant <request>` (reply to a voice note to dictate) | `/assistant` | Ask the assistant; shows approvals when needed |
+| `/tasks [id \| cancel id]` | `/tasks` | Background tasks |
+| `/approve id` · `/reject id` | `/approve` · `/reject` | Decide pending actions |
+| `/memory [add\|forget\|search\|on\|off]` | `/memories` | Your memory |
+| `/kb <question>` | `/documents` | Ask your documents |
+| `/jobs [add when \| text]` | `/reminders` | Reminders and scheduled jobs |
+| `/mail` · `/calendar [days]` | `/mail` · `/calendar` | Owner only |
+| `/models` · `/status` | `/models` · `/status` | Models, limits and service status |
+
+Telegram already had `/ask`, `/documents`, `/reminders`, `/settings` and `/cancel`, and Discord `/ask`, `/memory` and `/settings`; they keep their original behaviour, which is why some Automation commands use other names. A public bot token only reaches the `public` workspace: it never sees the owner's private memory, documents or mail.
+
+## Status
+
+**Implemented and tested** (unit, integration and API tests in CI; mocks for external services):
+catalog bots (1.x), AI gateway and all listed provider adapters, memory, knowledge with citations, approvals bound to the exact action, tasks with recovery, scheduler with leases, workflows, MCP server and client, HTTP API and console, tokens/allowlist/audit log, encrypted backups and restore, installer profiles, Docker Compose profiles, bot bridges.
+
+**Experimental** — works in tests, not yet proven in daily use: Gmail, Google Calendar, Microsoft 365, IMAP/SMTP and CalDAV connectors (tested against recorded API shapes, **not** against real accounts), voice (whisper.cpp / Piper / cloud), OCR via Tesseract or a private OCR endpoint, n8n, Mute Sync, the distributed setup.
+
+**Planned**: see [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Documentation
+
+- [Installation](docs/INSTALL.md) · [Configuration](docs/CONFIGURATION.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Automation and approvals](docs/AUTOMATION.md) · [HTTP API](docs/API.md) · [Integrations](docs/INTEGRATIONS.md) · [Knowledge and OCR](docs/KNOWLEDGE.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Security model](docs/SECURITY-MODEL.md) · [Testing](docs/TESTING.md)
+- [Home server (old MacBook, Linux Mint)](docs/HOME-SERVER.md) · [Distributed setup](docs/DISTRIBUTED.md) · [Backup and restore](docs/BACKUP.md)
+- [Upgrading from 1.x](docs/MIGRATION-2.0.md) · [Server migration](docs/MIGRATION-SERVER.md) · [AZ ecosystem](docs/ECOSYSTEM.md) · [Roadmap](docs/ROADMAP.md)
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Support](SUPPORT.md)
+
+## Repository layout
+
+| Folder | Package | Purpose |
+| --- | --- | --- |
+| `core/` | `azella-core` | shared catalog, providers, Core API, Automation client |
+| `telegram/` | `azella-telegram` | Telegram bot and Studio |
+| `discord/` | `azella-discord` | Discord bot |
+| `modules/` | `azella-modules` | AI gateway, memory, knowledge, documents, voice, notifications, security |
+| `integrations/` | `azella-integrations` | mail, calendar, GitHub, files, web, n8n connectors (and the separate Mute Sync service) |
+| `automation/` | `azella-automation` | assistant service, API, console, scheduler, MCP |
+| `installer/` | `azella-cli` | the `azella` command |
+| `deployments/`, `configs/` | — | systemd units, logrotate, example configuration |
+
+The sample catalog records are fictional, see [CATALOG-RIGHTS.md](CATALOG-RIGHTS.md). MIT license; third-party terms in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

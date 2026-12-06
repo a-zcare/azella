@@ -1,26 +1,126 @@
+# Azella services. Every service belongs to profiles, so nothing heavy starts by accident.
+#   docker compose up -d telegram                 # one service (profiles are implied when named)
+#   docker compose up -d discord
+#   docker compose --profile bots up -d           # Telegram + Discord
+#   docker compose --profile automation up -d     # personal assistant API/console
+#   docker compose --profile home-server up -d    # Telegram + Automation
+#   docker compose --profile full up -d           # bots, Automation, Studio, PostgreSQL
+#   add --profile ollama / --profile n8n for the optional heavy services
+# Secrets come from ${AZELLA_ENV_FILE:-.env}; never commit that file.
+# Bots reach Automation inside Compose at AZELLA_AUTOMATION_URL=http://automation:8765
+# Upgrading from 1.x: "docker compose up -d" alone no longer starts the bots,
+# use "docker compose --profile bots up -d" (see docs/MIGRATION-2.0.md).
+
+x-common: &common
+  env_file: ${AZELLA_ENV_FILE:-.env}
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 40s
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
 services:
   telegram:
+    <<: *common
+    image: ghcr.io/a-zcare/azella-telegram:${AZELLA_VERSION:-local}
     build:
       context: .
       dockerfile: telegram/Dockerfile
-    env_file: .env
+    profiles: [telegram, bots, home-server, full]
     volumes:
       - telegram-data:/app/data
-    init: true
+    mem_limit: ${AZELLA_TELEGRAM_MEMORY:-512m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys; from azella.runtime_health import status; sys.exit(0 if status(os.getenv('DATABASE_PATH','data/azella.sqlite3'))['status']=='ok' else 1)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
 
   discord:
+    <<: *common
+    image: ghcr.io/a-zcare/azella-discord:${AZELLA_VERSION:-local}
     build:
       context: .
       dockerfile: discord/Dockerfile
-    env_file: .env
-    init: true
+    profiles: [discord, bots, full]
+    mem_limit: ${AZELLA_DISCORD_MEMORY:-384m}
+
+  automation:
+    <<: *common
+    image: ghcr.io/a-zcare/azella-automation:${AZELLA_VERSION:-local}
+    build:
+      context: .
+      dockerfile: automation/Dockerfile
+      args:
+        AZELLA_OCR: ${AZELLA_OCR:-0}
+    profiles: [automation, home-server, full]
+    volumes:
+      - automation-data:/data
+      - ${AZELLA_DOCUMENTS_DIR:-./documents}:/documents:ro
+    environment:
+      AZELLA_KNOWLEDGE_ROOTS: /documents
+    ports:
+      # loopback only; reach it remotely through a VPN such as Tailscale, never a public port
+      - "127.0.0.1:${AZELLA_AUTOMATION_PORT:-8765}:8765"
+    mem_limit: ${AZELLA_AUTOMATION_MEMORY:-768m}
+
+  studio:
+    <<: *common
+    image: ghcr.io/a-zcare/azella-telegram:${AZELLA_VERSION:-local}
+    build:
+      context: .
+      dockerfile: telegram/Dockerfile
+    profiles: [studio, full]
+    command: ["python", "-m", "azella.studio", "serve", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      STUDIO_DATABASE_URL: ${STUDIO_DATABASE_URL_DOCKER:-postgresql://azella:${POSTGRES_PASSWORD:-change-me}@postgres:5432/azella}
+    ports:
+      - "127.0.0.1:${AZELLA_STUDIO_PORT:-8080}:8080"
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: ${AZELLA_STUDIO_MEMORY:-512m}
+
+  postgres:
+    image: postgres:17-bookworm
+    profiles: [studio, postgres, full]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: azella
+      POSTGRES_USER: azella
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U azella -d azella"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: ${AZELLA_POSTGRES_MEMORY:-512m}
 
   ollama:
     image: ollama/ollama:latest
     profiles: [ollama]
+    restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
 
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    profiles: [n8n]
+    restart: unless-stopped
+    environment:
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: ${AZELLA_TIMEZONE:-UTC}
+    ports:
+      - "127.0.0.1:${AZELLA_N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n-data:/home/node/.n8n
+
 volumes:
   telegram-data:
+  automation-data:
+  postgres-data:
   ollama-data:
+  n8n-data:

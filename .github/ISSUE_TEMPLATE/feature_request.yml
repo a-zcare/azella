@@ -1,0 +1,14 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: {label: Problem to solve}
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes: {label: Proposed behaviour}
+  - type: textarea
+    id: safety
+    attributes: {label: Data and safety considerations, description: "Does it send, delete or change data? Which data leaves the machine?"}

@@ -495,7 +495,7 @@ async def menu(m:Message):
 async def start(m:Message,state:FSMContext=None):
     if state:await state.clear()
     if m.chat.type=='private' and (m.text or '').partition(' ')[2].strip()=='stickers':
-        return await open_sticker_menu(m)
+        return await open_sticker_menu(m)  # noqa: F821 - installed by azella.sticker_ui at startup
     if m.chat.type=='private':
         from azella.companion_ui import home
         return await home(_sys.modules[__name__],m,welcome=True)
@@ -705,6 +705,10 @@ async def profile(m:Message):
         done=(await cursor.fetchone())[0]
     async with store.db.execute('SELECT COUNT(*) FROM submissions WHERE user_id=?',(user,)) as cursor:
         requests=(await cursor.fetchone())[0]
+    configured_markup=None
+    if m.chat.type!='private':
+        from azella.workspace_menu import render as workspace_markup
+        configured_markup=await workspace_markup(_sys.modules[__name__],m)
     await classified(m.answer(f'👤 Мой профиль\n⭐ Избранное: {favorites}\n👁 Отмечено: {done}\n➕ Заявки: {requests}\n\n/favorites — избранное\n/mylist — отметки\n/myrequests — заявки',reply_markup=configured_markup or menu_markup(category_scope(m))), 'temporary_response')
 
 @dp.message(Command('commands'))
@@ -1598,7 +1602,7 @@ dp.message.middleware(CommandAccessMiddleware(__import__('sys').modules[__name__
 dp.callback_query.middleware(CommandAccessMiddleware(__import__('sys').modules[__name__]))
 from azella.workspace_menu import install as install_workspace_menu
 install_workspace_menu(__import__('sys').modules[__name__])
-install_organizer(_sys.modules[__name__] if '_sys' in globals() else __import__('sys').modules[__name__])
+install_organizer(_sys.modules[__name__] if '_sys' in globals() else __import__('sys').modules[__name__])  # noqa: F821
 
 @dp.errors()
 async def safe_update_error(event):
@@ -1650,6 +1654,8 @@ async def main():
             dp.include_router(build_voice_router(store))
             from azella.reformatter_ui import install as install_reformatter
             install_reformatter(_sys.modules[__name__])
+            from azella.automation_bridge import install as install_automation
+            install_automation(dp, tasks, bot)  # optional; last, so existing commands keep precedence
             from azella.sticker_ui import get_service as get_sticker_service
             if await store.setting('stickers_enabled','false') == 'true':
                 tasks.extend(await get_sticker_service(_sys.modules[__name__]).resume(bot))

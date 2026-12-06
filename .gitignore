@@ -51,3 +51,6 @@ build/
 dist/
 dist/
 .coverage
+
+# Local documents mounted into the Automation container
+/documents/

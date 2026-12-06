@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Remove tokens, API keys, IDs and personal data from everything you paste. Security issues: use Security → Report a vulnerability instead."
+  - type: input
+    id: version
+    attributes: {label: Azella version or commit, placeholder: "2.0.0a1 / abc1234"}
+    validations: {required: true}
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options: [Telegram bot, Discord bot, Automation, AI gateway, Memory, Knowledge, Integrations, Installer / CLI, Docker, Studio, Other]
+    validations: {required: true}
+  - type: input
+    id: install
+    attributes: {label: Installation, placeholder: "native home-server profile on Linux Mint 22 / docker full profile / ..."}
+  - type: textarea
+    id: what
+    attributes: {label: What happened and what you expected}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce}
+  - type: textarea
+    id: doctor
+    attributes: {label: Output of azella doctor / relevant logs, render: text}
