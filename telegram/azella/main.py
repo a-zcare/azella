@@ -775,6 +775,10 @@ async def settings_cmd(m:Message):
         from azella.companion_ui import settings_screen
         return await settings_screen(_sys.modules[__name__],m)
     if not m.from_user or not await is_owner(m.from_user.id): return
+    if m.chat.type=='private':
+        from azella.owner_panel import root_view
+        text,buttons=root_view()
+        return await classified(m.answer(text,reply_markup=buttons,parse_mode=None),'protected')
     vals=[f'{k} = {await store.setting(k,v)}' for k,v in DEFAULTS.items()]
     await classified(m.answer('⚙️ Настройки Azella\n'+'\n'.join(vals)+'\n\nИзменение: /setcfg daily_media_limit 2\nИзменения доступны только владельцу.'), 'protected')
 
@@ -1722,6 +1726,8 @@ install_stickers(_sys.modules[__name__])
 
 from azella.publishing_ui import install as install_publishing
 install_publishing(_sys.modules[__name__])
+from azella.owner_panel import install as install_owner_panel
+install_owner_panel(_sys.modules[__name__])
 
 if __name__=='__main__':
     logging.basicConfig(level=logging.INFO)

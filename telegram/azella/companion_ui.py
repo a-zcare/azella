@@ -27,6 +27,11 @@ def home_markup(lang='ru'):
     return result
 
 
+async def owner_check(app,user):
+    check=getattr(app,'is_owner',None)
+    return bool(check and await check(user))
+
+
 async def prefs(app,user,chat):
     return await asyncio.to_thread(CompanionStore(app.store.path).preferences,user,chat)
 
@@ -75,6 +80,9 @@ async def home(app,message,*,welcome=False,actor=None,edit=False):
     markup.inline_keyboard=rows
     from azella.workspace_menu import render as workspace_markup
     markup=await workspace_markup(app,message,user) or markup
+    if message.chat.type=='private' and await owner_check(app,user):
+        from azella.owner_panel import entry_button
+        markup=Markup(inline_keyboard=[*markup.inline_keyboard,[entry_button()]])
     return await home_screen(app,message,c['hello'] if welcome else c['choose'],markup,edit)
 
 
@@ -85,7 +93,11 @@ async def settings_screen(app,message,*,actor=None,edit=False):
     for key in ('sarcasm','flirt','memory_enabled'):
         rows.append([(copy[key]+': '+copy['on' if p[key] else 'off'],'set:'+key+':'+str(1-p[key]))])
     rows.extend([[(copy['safety'],'safety'),(copy['memory'],'memory')],[(copy['home'],'home')]])
-    return await screen(message,copy['settings'],markup(rows),edit)
+    buttons=markup(rows)
+    if message.chat.type=='private' and await owner_check(app,user):
+        from azella.owner_panel import entry_button
+        buttons.inline_keyboard.insert(-1,[entry_button()])
+    return await screen(message,copy['settings'],buttons,edit)
 
 
 async def callback(app,c,state=None):
