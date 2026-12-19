@@ -57,7 +57,7 @@ def help_view(section='home'):
 
 
 OWNER_COMMANDS = (
-    ('system_settings', 'Системные параметры'), ('setcfg', 'Системные настройки'), ('audit', 'Журнал действий'),
+    ('panel', 'Расширенное меню'), ('system_settings', 'Системные параметры'), ('setcfg', 'Системные настройки'), ('audit', 'Журнал действий'),
     ('roles', 'Управление ролями'), ('fullcheck', 'Полная диагностика'),
 )
 OWNER_ONLY_NAMES = frozenset(name for name, _ in OWNER_COMMANDS)
